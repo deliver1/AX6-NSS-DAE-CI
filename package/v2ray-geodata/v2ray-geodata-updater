@@ -1,0 +1,83 @@
+#!/bin/sh
+
+LOGGER_TAG=v2ray-geodata-updater
+
+log() {
+  echo "$@"
+  logger -t "$LOGGER_TAG" "$@"
+}
+
+proxies="
+https://ghproxy.cfd
+https://ghfast.top
+https://hub.gitmirror.com
+"
+
+download_proxy() {
+  url="$1"
+  path="$2"
+  if curl -fsSL --connect-timeout 15 --max-time 90 -o "$path" "$url"; then
+    log "下载成功: $url"
+    return 0
+  fi
+  for proxy in $proxies; do
+    full_url="${proxy}/${url}"
+    log "尝试代理源: $proxy ..."
+    if curl -fsSL --connect-timeout 15 --max-time 90 -o "$path" "$full_url"; then
+      log "下载成功: $full_url"
+      return 0
+    fi
+  done
+  log "下载失败: $url"
+  return 1
+}
+
+GEOIP_URL="https://github.com/Loyalsoldier/geoip/releases/latest/download/geoip.dat"
+GEOIP_SHA_URL="https://github.com/Loyalsoldier/geoip/releases/latest/download/geoip.dat.sha256sum"
+GEOSITE_URL="https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat"
+GEOSITE_SHA_URL="https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat.sha256sum"
+
+GEOIP_PATH="/usr/share/v2ray/geoip.dat"
+GEOSITE_PATH="/usr/share/v2ray/geosite.dat"
+
+cd /tmp || exit 1
+update_success=false
+
+log "downloading geoip.dat..."
+if download_proxy "$GEOIP_URL" /tmp/geoip.dat && download_proxy "$GEOIP_SHA_URL" /tmp/geoip.dat.sha256sum; then
+  if sha256sum -c /tmp/geoip.dat.sha256sum; then
+    mkdir -p /usr/share/v2ray
+    mv -f /tmp/geoip.dat "$GEOIP_PATH"
+    rm -f /tmp/geoip.dat.sha256sum
+    log "geoip.dat updated"
+    update_success=true
+  else
+    rm -f /tmp/geoip.dat /tmp/geoip.dat.sha256sum
+    log "geoip.dat sha256 check failed!"
+  fi
+fi
+
+log "downloading geosite.dat..."
+if download_proxy "$GEOSITE_URL" /tmp/geosite.dat && download_proxy "$GEOSITE_SHA_URL" /tmp/geosite.dat.sha256sum; then
+  if sha256sum -c /tmp/geosite.dat.sha256sum; then
+    mkdir -p /usr/share/v2ray
+    mv -f /tmp/geosite.dat "$GEOSITE_PATH"
+    rm -f /tmp/geosite.dat.sha256sum
+    log "geosite.dat updated"
+    update_success=true
+  else
+    rm -f /tmp/geosite.dat /tmp/geosite.dat.sha256sum
+    log "geosite.dat sha256 check failed!"
+  fi
+fi
+
+# 兼容官方 dae (/etc/init.d/dae reload) 与 honk (/etc/init.d/honk reload)
+if [ "$update_success" = true ]; then
+  if [ -x /etc/init.d/dae ] && /etc/init.d/dae running; then
+    log "reloading dae..."
+    /etc/init.d/dae reload
+  elif [ -x /etc/init.d/honk ] && /etc/init.d/honk running; then
+    log "reloading honk..."
+    /etc/init.d/honk reload
+  fi
+fi

@@ -1,0 +1,29 @@
+name: Auto-Clean
+
+on:
+  # 可选：每周一凌晨 4 点自动清理旧构建并触发新编译，同时始终保留最近 3 个可用 Release
+  schedule:
+    - cron: 0 20 * * 0
+  workflow_dispatch:
+    inputs:
+      NUMBER:
+        description: '保留最近几个 Release（默认保留 3 个，防止上游出错时无回退包）'
+        default: '3'
+        required: false
+        type: string
+
+permissions: write-all
+
+jobs:
+  auto_clean:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Delete old Releases and Workflows
+        uses: ophub/delete-releases-workflows@main
+        with:
+          gh_token: ${{ secrets.GITHUB_TOKEN }}
+          delete_releases: true
+          releases_keep_latest: ${{ inputs.NUMBER || '3' }}
+          delete_tags: true
+          delete_workflows: true
+          workflows_keep_day: 14

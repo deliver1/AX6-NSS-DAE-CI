@@ -1,0 +1,10 @@
+#!/bin/sh
+[ "$ACTION" = "ifup" ] || exit 0
+[ "$INTERFACE" = "wan" ] || exit 0
+(
+    sleep 3
+    if [ "$(uci -q get dae.config.enabled)" = "1" ] && /etc/init.d/dae running; then
+        logger -t dae-hotplug "WAN ($DEVICE) came up, reloading dae..."
+        /etc/init.d/dae reload
+    fi
+) &
