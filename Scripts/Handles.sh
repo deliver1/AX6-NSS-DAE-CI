@@ -62,4 +62,12 @@ if [ -d "$GITHUB_WORKSPACE/files/etc" ]; then
 	find "$WRT_ROOT/files/etc" -type f | sed 's/^/  overlay: /'
 fi
 
+# 5. 将 QCA NSS 源码地址从不稳定的 git.codelinaro.org 切换到 GitHub 镜像（commit 与 SHA256 完全一致）
+echo ">>> Switching package/qca-nss PKG_SOURCE_URL to CodeLinaro-mirror on GitHub..."
+if [ -d "$WRT_ROOT/package/qca-nss" ]; then
+	find "$WRT_ROOT/package/qca-nss" -name Makefile -type f -exec sed -i \
+		's|PKG_SOURCE_URL:=https://git.codelinaro.org/clo/qsdk/oss/lklm/|PKG_SOURCE_URL:=https://github.com/CodeLinaro-mirror/qsdk_oss_lklm_|g' {} +
+	grep -rn "CodeLinaro-mirror" "$WRT_ROOT/package/qca-nss" || true
+fi
+
 echo ">>> Handles.sh done"

@@ -142,6 +142,7 @@ jobs:
           restore-keys: |
             ${{ env.WRT_ARCH }}-${{ hashFiles('**/repo_flag') }}-
             ${{ env.WRT_ARCH }}-
+          save-always: true
 
       - name: Refresh the cache
         run: |
@@ -178,6 +179,7 @@ jobs:
         run: |
           cd ./wrt/
           make download -j"$(nproc)"
+          [ -d package/qca-nss/qca-nss-phy ] && make package/qca-nss/qca-nss-phy/download -j"$(nproc)" || true
           find dl -size -1024c -exec ls -l {} \;
 
       - name: Compile Firmware
